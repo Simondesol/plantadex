@@ -190,7 +190,7 @@ h2.sec small { font: 600 .9rem var(--sans); color: var(--muted); }
 .pcard.add { border-color: #b9cdb0; }
 .pcard.add .pcard-img { background: rgba(223, 236, 216, .5); }
 .pcard.add .q { font: 700 4.6rem/1 var(--serif); color: #b9cdb0; }
-.pcard.add .pcard-cat { color: var(--leaf-dark); font-weight: 800; }
+.pcard.add .pcard-cat { color: var(--leaf-dark); font-weight: 800; white-space: normal; }
 .pcard.add .pcard-cat .ico { width: 1.1em; height: 1.1em; }
 
 .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 28px 12px; }
