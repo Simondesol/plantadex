@@ -64,7 +64,32 @@ async function buildBackup(b) {
   return makeZip(entries);
 }
 
+// ---------- #/ejemplo (escondida, para probar) ----------
+// Carga plantas de ejemplo (ejemplo/Plantadex-ejemplo.zip) con el mismo camino que "Restaurar una copia".
+// Existe porque pasar el .zip al teléfono es enredado (CamScanner lo convirtió en PDF).
+export const example = () => ({ html: `
+  <div class="topbar"><button class="btn-back" data-action="back" data-to="#/mas">${ico('back')}Volver</button></div>
+  <h1 class="page-title">Plantas de ejemplo</h1>
+  <p class="lead">Carga 9 plantas, 4 deseos y 10 fotos de ejemplo para conocer la app.
+    <strong>Reemplaza todo lo que haya ahora en Plantadex.</strong></p>
+  <button class="btn primary big block" data-action="load-example">${ico('download')}Cargar plantas de ejemplo</button>` });
+
 export const actions = {
+  'load-example': async () => {
+    const b = busy('Bajando el ejemplo…');
+    let file;
+    try {
+      const res = await fetch('ejemplo/Plantadex-ejemplo.zip', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('No pude bajar el ejemplo');
+      file = new File([await res.blob()], 'Plantadex-ejemplo.zip', { type: 'application/zip' });
+    } catch (e) {
+      toast(navigator.onLine ? 'No pude bajar el ejemplo' : 'Necesitas internet para bajar el ejemplo');
+      return;
+    } finally {
+      b.done();
+    }
+    await files.restore([file]);
+  },
   backup: async () => {
     const b = busy('Preparando la copia…');
     let file;

@@ -33,6 +33,7 @@ function route() {
     case 'deseos': return { ...deseos.screen(), tab: 'deseos' };
     case 'deseo': return { ...deseos.form(b || 'nuevo'), tab: null };
     case 'mas': return { ...mas.screen(), tab: 'mas' };
+    case 'ejemplo': return { ...mas.example(), tab: null };   // escondida: solo para probar (no hay botón que lleve aquí)
     default: return { ...coleccion.screen(), tab: 'coleccion' };
   }
 }
