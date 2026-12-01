@@ -18,7 +18,7 @@ export function screen() {
       (Google Drive, tu correo o el computador) para no perderlas si cambias o pierdes el teléfono.</p>
     <p class="muted">${last ? `Última copia: ${since(last)}.` : 'Todavía no has guardado ninguna copia.'}</p>
     <button class="btn primary big block" data-action="backup">${ico('download')}Guardar una copia</button>
-    <label class="btn soft big block"><input type="file" accept=".zip,application/zip,application/x-zip-compressed" data-file="restore" hidden>${ico('upload')}Restaurar una copia</label>
+    <label class="btn soft big block"><input type="file" data-file="restore" hidden>${ico('upload')}Restaurar una copia</label>
   </section>
 
   <section class="card">
@@ -108,6 +108,8 @@ export const actions = {
 };
 
 export const files = {
+  // El botón acepta cualquier archivo: en Android, con accept=".zip" el selector deja la copia en gris
+  // (llega como otro tipo, ej. desde WhatsApp). Aquí se revisa que sea una copia de Plantadex.
   restore: async ([file]) => {
     const b = busy('Revisando la copia…');
     let zip, data;
