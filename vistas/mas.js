@@ -40,7 +40,7 @@ export function screen() {
     : `<ol class="steps"><li>Toca el menú <strong>⋮</strong> de Chrome (arriba a la derecha).</li><li>Elige <strong>«Instalar app»</strong> o <strong>«Agregar a la pantalla principal»</strong>.</li></ol>`}
   </section>`}
 
-  <p class="about">${logo('about-logo')}<span><strong>Plantadex</strong><br>Hecha con cariño para la colección de plantas de la mamá.</span></p>`,
+  <p class="about">${logo('about-logo')}<span><strong>Plantadex</strong><br>Hecha con cariño para mi mami y su colección de plantas.</span></p>`,
   after: async root => {
     try {
       const { usage } = await navigator.storage.estimate();
