@@ -18,6 +18,7 @@ export const CATS = [
   { id: 'hierba', name: 'Hierba', color: '#8fa63a' },
   { id: 'frutal', name: 'Frutal', color: '#e0802c' },
   { id: 'trepadora', name: 'Trepadora', color: '#3f8f9c' },
+  { id: 'enredadera', name: 'Enredadera', color: '#4a72b0' },
   { id: 'otra', name: 'Otra', color: '#a07656' },
 ];
 export const catOf = id => CATS.find(c => c.id === id) || CATS[CATS.length - 1];

@@ -27,6 +27,10 @@ const ART = {
   trepadora: POT + '<path d="M31 5h2v38h-2z"/>'
     + '<path d="M32 38c-5-3-12-2-14 3 5 3 12 2 14-3z"/><path d="M32 30c5-3 12-2 14 3-5 3-12 2-14-3z"/>'
     + '<path d="M32 22c-5-3-12-2-14 3 5 3 12 2 14-3z"/><path d="M32 14c5-3 12-2 14 3-5 3-12 2-14-3z"/>',
+  enredadera: '<path d="M20 9L32 2l12 7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17 9h30v5H17z"/><path d="M20 15h24l-3 11H23z"/>'
+    + '<path d="M24 25c-5 7-1 13-5 20s-4 10-3 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M40 25c5 7 2 12 6 19s2 9 1 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M32 26c-2 8 2 14 0 25" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'
+    + '<ellipse cx="22" cy="33" rx="5.6" ry="3.4" transform="rotate(-35 22 33)"/><ellipse cx="18" cy="43" rx="5.6" ry="3.4" transform="rotate(25 18 43)"/><ellipse cx="16" cy="54" rx="5.6" ry="3.4" transform="rotate(-20 16 54)"/><ellipse cx="42" cy="32" rx="5.6" ry="3.4" transform="rotate(35 42 32)"/><ellipse cx="46" cy="42" rx="5.6" ry="3.4" transform="rotate(-25 46 42)"/><ellipse cx="47" cy="53" rx="5.6" ry="3.4" transform="rotate(20 47 53)"/><ellipse cx="31" cy="40" rx="5.6" ry="3.4" transform="rotate(-15 31 40)"/><ellipse cx="33" cy="50" rx="5.6" ry="3.4" transform="rotate(15 33 50)"/>'
+    + '<path d="M47 57c3 1 4 4 2 5.5s-4-.5-2.6-2.2 2.4.4 1.6 1.3" fill="none" stroke="currentColor" stroke-width="1.4"/>',
   otra: POT + '<path d="M31 43V28h2v15z"/><path d="M32 32c-1-8-8-13-16-12 1 8 8 13 16 12z"/><path d="M32 28c1-8 8-13 16-12-1 8-8 13-16 12z"/>',
 };
 
