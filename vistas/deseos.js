@@ -5,6 +5,7 @@ import { art, ico, flowers } from '../iconos.js';
 import { photoButtons, forgetPhotos, hydrate } from '../fotos.js';
 import { toast, ask, back } from '../ui.js';
 import { savePhotos } from './ficha.js';
+import { pickWebPhoto } from '../buscar.js';
 
 export function screen() {
   const list = sortedWishes();
@@ -28,6 +29,7 @@ function card(w) {
         <h3>${esc(w.name)}</h3>
         ${w.seen ? `<p class="wseen">${ico('pin')}La viste en: ${esc(w.seen)}</p>` : ''}
         ${w.note ? `<p class="wnote">${escLines(w.note)}</p>` : ''}
+        ${ph?.credit ? `<p class="credit">Foto: ${esc(ph.credit)}</p>` : ''}
       </div>
     </div>
     <div class="wbtns">
@@ -56,7 +58,8 @@ export function form(id) {
     </fieldset>
     <section class="field"><span class="lbl">Foto de referencia <em>(si quieres)</em></span>
       <div id="wish-photo">${photoBox(w)}</div>
-      <div class="photo-add">${photoButtons('wish-photo', '', false)}</div></section>
+      <div class="photo-add">${photoButtons('wish-photo', '', false)}
+        <button type="button" class="btn soft big wide" data-action="wish-search">${ico('globe')}Buscar en internet</button></div></section>
     <label class="field"><span class="lbl">¿Dónde la viste?</span>
       <input name="seen" value="${esc(v.seen)}" placeholder="Ej: Vivero de la esquina, donde la tía Carmen" enterkeyhint="next" autocapitalize="sentences"></label>
     <fieldset class="field"><legend class="lbl">¿Qué tipo de planta es? <em>(si sabes)</em></legend>
@@ -72,8 +75,10 @@ export function form(id) {
 function photoBox(w) {
   const old = w && !draft.removed ? wishPhoto(w) : null;
   const img = draft.photo ? `<img src="${draft.photo.url}" alt="">` : old ? `<img data-photo="${old.id}" alt="">` : '';
-  if (!img) return '<p class="hint">Una foto de cómo es, para reconocerla (puede ser de internet o de la planta de alguien).</p>';
-  return `<div class="dthumb big">${img}<button type="button" class="dthumb-x" data-action="wish-photo-del" aria-label="Quitar la foto">${ico('x')}</button></div>`;
+  if (!img) return '<p class="hint">Una foto de cómo es, para reconocerla: sácale una foto, elige una de tu galería o búscala en internet con su nombre.</p>';
+  const credit = draft.photo ? draft.photo.credit : old?.credit;
+  return `<div class="dthumb big">${img}<button type="button" class="dthumb-x" data-action="wish-photo-del" aria-label="Quitar la foto">${ico('x')}</button></div>
+    ${credit ? `<p class="credit">Foto: ${esc(credit)}</p>` : ''}`;
 }
 function redrawPhoto() {
   const el = document.getElementById('wish-photo');
@@ -81,7 +86,24 @@ function redrawPhoto() {
   if (el) { el.innerHTML = photoBox(w); hydrate(el); }
 }
 
+// Foto nueva elegida (de la cámara, la galería o internet): queda en el borrador hasta guardar
+async function setPhoto(file, credit = '') {
+  await savePhotos([file], async ph => {
+    if (draft.photo) URL.revokeObjectURL(draft.photo.url);
+    ph.url = URL.createObjectURL(ph.thumb);
+    if (credit) ph.credit = credit;
+    draft.photo = ph;
+  });
+  redrawPhoto();
+}
+
 export const actions = {
+  'wish-search': async () => {
+    const input = document.querySelector('#wish-form input[name=name]'), q = input.value.trim();
+    if (!q) { toast('Escribe primero el nombre de la planta'); input.focus(); return; }
+    const r = await pickWebPhoto(q);
+    if (r) await setPhoto(r.file, r.credit);
+  },
   'wish-photo-del': () => {
     if (draft.photo) { URL.revokeObjectURL(draft.photo.url); draft.photo = null; }
     draft.removed = true;
@@ -113,13 +135,6 @@ export const actions = {
 };
 
 export const files = {
-  'wish-photo': async list => {
-    await savePhotos(list.slice(0, 1), async ph => {
-      if (draft.photo) URL.revokeObjectURL(draft.photo.url);
-      ph.url = URL.createObjectURL(ph.thumb);
-      draft.photo = ph;
-    });
-    redrawPhoto();
-  },
+  'wish-photo': list => setPhoto(list[0]),
 };
 

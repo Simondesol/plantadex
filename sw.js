@@ -1,7 +1,7 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // Sirve la versión guardada al instante y la actualiza en segundo plano.
 // Al publicar cambios, subir el número de versión.
-const CACHE = 'plantadex-v3';
+const CACHE = 'plantadex-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   './iconos.js',
   './zip.js',
   './celebrar.js',
+  './buscar.js',
   './vistas/coleccion.js',
   './vistas/ficha.js',
   './vistas/formulario.js',

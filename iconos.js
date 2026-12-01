@@ -16,6 +16,8 @@ const ART = {
     + '<path d="M32 43c-3.5-10-3.5-23 0-35 3.5 12 3.5 25 0 35z"/><path d="M32 43c-6-7-14-10-22-9 6 5 14 8 22 9zM32 43c6-7 14-10 22-9-6 5-14 8-22 9z"/>',
   arbol: '<path d="M30 61V40h4v21z"/><circle cx="32" cy="22" r="14"/><circle cx="20" cy="31" r="9.5"/><circle cx="44" cy="31" r="9.5"/>'
     + '<path d="M12 59h40v3H12z"/>',
+  arbusto: '<circle cx="19" cy="44" r="11"/><circle cx="45" cy="44" r="11"/><circle cx="32" cy="35" r="15"/><circle cx="25" cy="27" r="8"/><circle cx="40" cy="28" r="8"/>'
+    + '<path d="M9 46h46v6a5 5 0 0 1-5 5H14a5 5 0 0 1-5-5z"/><path d="M27 56h3v4h-3zM34 56h3v4h-3z"/><path d="M8 60h48v3H8z"/>',
   hierba: POT + '<path d="M31 43V12h2v31z"/>'
     + '<ellipse cx="25" cy="37" rx="7" ry="3.4" transform="rotate(-25 25 37)"/><ellipse cx="39" cy="33" rx="7" ry="3.4" transform="rotate(25 39 33)"/>'
     + '<ellipse cx="25" cy="27" rx="6.5" ry="3.2" transform="rotate(-32 25 27)"/><ellipse cx="39" cy="22" rx="6.5" ry="3.2" transform="rotate(32 39 22)"/>'
@@ -56,6 +58,7 @@ const ICO = {
   upload: '<path d="M12 20V9M7 13.5l5-5 5 5M5 4h14"/>',
   share: '<circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="M8.7 10.8l6.6-3.6M8.7 13.2l6.6 3.6"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5S9.5 6.1 12 3.5z"/>',
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',
 };
 export const ico = (name, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICO[name] || ''}</svg>`;

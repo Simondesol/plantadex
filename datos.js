@@ -3,7 +3,7 @@
 //
 // Almacenes:  plants  { id, no, name, nick, sci, cat, place, gotAt 'AAAA-MM-DD', origin, notes, fav, main, fromWish, createdAt, updatedAt }
 //             wishes  { id, name, cat, prio 1-3, seen, note, photo, createdAt, updatedAt }
-//             photos  { id, owner (planta o deseo), at (fecha de la foto), note, w, h, addedAt }
+//             photos  { id, owner (planta o deseo), at (fecha de la foto), note, w, h, addedAt, credit? }
 //             blobs   '<idFoto>:full' y '<idFoto>:thumb' → la imagen (JPEG)
 //             meta    'main' → { nextNo, lastBackup }
 import { uid } from './util.js';
@@ -14,6 +14,7 @@ export const CATS = [
   { id: 'cactus', name: 'Cactus', color: '#5a8a35' },
   { id: 'helecho', name: 'Helecho', color: '#2f7a5c' },
   { id: 'arbol', name: 'Árbol', color: '#7b6a2e' },
+  { id: 'arbusto', name: 'Arbusto', color: '#7d68a8' },
   { id: 'hierba', name: 'Hierba', color: '#8fa63a' },
   { id: 'frutal', name: 'Frutal', color: '#e0802c' },
   { id: 'trepadora', name: 'Trepadora', color: '#3f8f9c' },
@@ -93,7 +94,8 @@ export async function loadAll() {
 
 const now = () => new Date().toISOString();
 const replaceIn = (arr, x) => { const i = arr.findIndex(y => y.id === x.id); if (i < 0) arr.push(x); else arr[i] = x; };
-const photoMeta = (ph, owner) => ({ id: uid(), owner, at: ph.at, note: ph.note || '', w: ph.w, h: ph.h, addedAt: now() });
+// credit: autor y licencia, si la foto vino de internet (fotos de referencia de los deseos)
+const photoMeta = (ph, owner) => ({ id: uid(), owner, at: ph.at, note: ph.note || '', w: ph.w, h: ph.h, addedAt: now(), ...(ph.credit ? { credit: ph.credit } : {}) });
 function putPhotos(st, list, metas) {
   metas.forEach((m, i) => {
     st.photos.put(m);
