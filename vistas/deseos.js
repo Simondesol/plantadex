@@ -6,6 +6,9 @@ import { photoButtons, forgetPhotos, hydrate } from '../fotos.js';
 import { toast, ask, back } from '../ui.js';
 import { savePhotos } from './ficha.js';
 import { pickWebPhoto } from '../buscar.js';
+import { identifyPhoto, fillForm, identifyButton } from '../identificar.js';
+import { getBlob } from '../datos.js';
+import { go } from '../ui.js';
 
 export function screen() {
   const list = sortedWishes();
@@ -15,6 +18,7 @@ export function screen() {
     <p class="lead">Las plantas que quieres conseguir. Cuando llegue una a tu casa, toca «¡La conseguí!» y se desbloquea en tu colección.</p>
   </header>
   <a class="btn primary big block" href="#/deseo/nuevo">${ico('plus')}Agregar deseo</a>
+  <label class="btn soft big block id-new"><input type="file" accept="image/*" capture="environment" data-file="identify-new" hidden>${ico('camera')}¿No sabes cómo se llama? Sácale una foto</label>
   ${list.length ? `<div class="wlist">${list.map(card).join('')}</div>`
     : `<div class="empty">${art('flor', 'empty-art')}<p>Aún no tienes deseos anotados.<br>¿Viste una planta linda en un vivero o donde una amiga? Anótala aquí para no olvidarla.</p></div>`}` };
 }
@@ -40,7 +44,8 @@ function card(w) {
 }
 
 // ---------- Agregar / editar un deseo (#/deseo/nuevo, #/deseo/<id>) ----------
-let draft = null;   // { key, photo: foto nueva | null, removed: bool }
+let draft = null;   // { key, photo: foto nueva | null, removed: bool, identify: identificar al abrir }
+let identifyNext = false;   // tocó "¿Qué planta es?" sin foto: se identifica apenas saque una
 
 export function form(id) {
   const w = id === 'nuevo' ? null : S.wishes.find(x => x.id === id);
@@ -52,7 +57,8 @@ export function form(id) {
   <h1 class="page-title">${w ? 'Editar deseo' : 'Nuevo deseo'}</h1>
   <form id="wish-form" class="form" autocomplete="off" novalidate>
     <label class="field"><span class="lbl">¿Qué planta quieres?</span>
-      <input name="name" value="${esc(v.name)}" placeholder="Ej: Orquídea blanca" enterkeyhint="next" autocapitalize="sentences"></label>
+      <input name="name" value="${esc(v.name)}" placeholder="Ej: Orquídea blanca" enterkeyhint="next" autocapitalize="sentences">
+      ${identifyButton('identify-wish')}</label>
     <fieldset class="field"><legend class="lbl">¿Cuánto la quieres?</legend>
       <div class="opt-list">${PRIOS.map(p => `<label class="opt row"><input type="radio" name="prio" value="${p.id}" ${+v.prio === p.id ? 'checked' : ''}><span>${flowers(p.id)}${p.name}</span></label>`).join('')}</div>
     </fieldset>
@@ -69,7 +75,16 @@ export function form(id) {
       <textarea name="note" rows="3" placeholder="Ej: La de flores moradas, cuesta como $8.000">${esc(v.note)}</textarea></label>
     <div class="savebar"><button type="button" class="btn primary big block" data-action="save-wish" data-id="${w?.id || ''}">${ico('sparkle')}Guardar deseo</button></div>
     ${w ? `<button type="button" class="btn danger-soft big block" data-action="del-wish" data-id="${w.id}">${ico('trash')}Borrar este deseo</button>` : ''}
-  </form>` };
+  </form>`,
+  after: () => { if (draft.identify && draft.photo) { draft.identify = false; runIdentify(draft.photo.full); } } };
+}
+
+// Pregunta qué planta es y anota el nombre (y el tipo, si se sabe)
+async function runIdentify(blob) {
+  const r = await identifyPhoto(blob), form = document.getElementById('wish-form');
+  if (!r || !form) return;
+  fillForm(form, r);
+  toast(`Anoté «${r.name}»`);
 }
 
 function photoBox(w) {
@@ -98,6 +113,13 @@ async function setPhoto(file, credit = '') {
 }
 
 export const actions = {
+  'identify-wish': async () => {
+    const w = S.wishes.find(x => x.id === draft.key), old = w && !draft.removed ? wishPhoto(w) : null;
+    const blob = draft.photo?.full || (old && await getBlob(`${old.id}:full`));
+    if (blob) { await runIdentify(blob); return; }
+    identifyNext = true;   // sin foto: se abre la cámara y se identifica al sacarla
+    document.querySelector('#wish-form input[data-file="wish-photo"][capture]').click();
+  },
   'wish-search': async () => {
     const input = document.querySelector('#wish-form input[name=name]'), q = input.value.trim();
     if (!q) { toast('Escribe primero el nombre de la planta'); input.focus(); return; }
@@ -135,6 +157,18 @@ export const actions = {
 };
 
 export const files = {
-  'wish-photo': list => setPhoto(list[0]),
+  'wish-photo': async list => {
+    await setPhoto(list[0]);
+    if (identifyNext && draft.photo) { identifyNext = false; await runIdentify(draft.photo.full); }
+  },
+  // Desde la lista: sacar la foto, abrir un deseo nuevo con ella y preguntar qué planta es
+  'identify-new': async list => {
+    if (draft?.photo) URL.revokeObjectURL(draft.photo.url);
+    draft = { key: 'nuevo', photo: null, removed: false };
+    await savePhotos([list[0]], async ph => { ph.url = URL.createObjectURL(ph.thumb); draft.photo = ph; });
+    if (!draft.photo) return;
+    draft.identify = true;
+    go('#/deseo/nuevo');
+  },
 };
 

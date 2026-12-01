@@ -6,9 +6,12 @@ import { photoButtons } from '../fotos.js';
 import { toast, busy, back, replace } from '../ui.js';
 import { celebrate } from '../celebrar.js';
 import { notFound, savePhotos } from './ficha.js';
+import { identifyPhoto, fillForm, identifyButton } from '../identificar.js';
+import { getBlob, mainPhoto } from '../datos.js';
 
 // Fotos elegidas antes de guardar una planta nueva (quedan aquí si sales y vuelves)
 let draft = null;   // { key, photos: [{ full, thumb, at, w, h, url }] }
+let identifyNext = false;   // tocó "¿Qué planta es?" sin foto: se identifica apenas saque una
 function useDraft(key) {
   if (draft?.key === key) return;
   draft?.photos.forEach(ph => URL.revokeObjectURL(ph.url));
@@ -31,7 +34,8 @@ export function screen({ id, wish }) {
       <div id="draft-photos">${strip()}</div>
       <div class="photo-add">${photoButtons('draft-photo')}</div></section>`}
     <label class="field"><span class="lbl">Nombre</span>
-      <input name="name" value="${esc(v.name)}" placeholder="Ej: Rosa, Orquídea, Aloe vera" enterkeyhint="next" autocapitalize="sentences"></label>
+      <input name="name" value="${esc(v.name)}" placeholder="Ej: Rosa, Orquídea, Aloe vera" enterkeyhint="next" autocapitalize="sentences">
+      ${identifyButton(p ? 'identify-plant-edit' : 'identify-plant')}</label>
     <label class="field"><span class="lbl">Apodo <em>(si quieres)</em></span>
       <input name="nick" value="${esc(v.nick)}" placeholder="Ej: La regalona" enterkeyhint="next" autocapitalize="sentences"></label>
     <label class="field"><span class="lbl">Nombre científico <em>(si lo sabes)</em></span>
@@ -72,7 +76,26 @@ function strip() {
 }
 const redrawStrip = () => { const el = document.getElementById('draft-photos'); if (el) el.innerHTML = strip(); };
 
+async function runIdentify(blob) {
+  const r = await identifyPhoto(blob), form = document.getElementById('plant-form');
+  if (!r || !form) return;
+  fillForm(form, r);
+  toast(`Anoté «${r.name}»`);
+}
+
 export const actions = {
+  'identify-plant': async () => {
+    const ph = draft.photos[0];
+    if (ph) { await runIdentify(ph.full); return; }
+    identifyNext = true;   // sin foto: se abre la cámara y se identifica al sacarla
+    document.querySelector('#plant-form input[data-file="draft-photo"][capture]').click();
+  },
+  'identify-plant-edit': async el => {
+    const id = el.closest('form').querySelector('[data-action=save-plant]').dataset.id;
+    const ph = mainPhoto(S.plants.find(x => x.id === id));
+    if (!ph) { toast('Primero agrégale una foto desde su ficha'); return; }
+    await runIdentify(await getBlob(`${ph.id}:full`));
+  },
   'pick-place': el => { const input = document.getElementById('place'); input.value = el.dataset.v; },
   'draft-del': el => {
     const [ph] = draft.photos.splice(+el.dataset.i, 1);
@@ -115,5 +138,6 @@ export const files = {
   'draft-photo': async list => {
     await savePhotos(list, async ph => { ph.url = URL.createObjectURL(ph.thumb); draft.photos.push(ph); });
     redrawStrip();
+    if (identifyNext && draft.photos.length) { identifyNext = false; await runIdentify(draft.photos[draft.photos.length - 1].full); }
   },
 };
