@@ -1,21 +1,26 @@
 // Más: copia de respaldo (guardar y restaurar), cuánto ocupa y cómo instalar la app.
-import { S, getBlob, exportData, markBackup, replaceAll } from '../datos.js';
+import { S, exportData, markBackup, replaceAll } from '../datos.js';
 import { plural, since, todayKey } from '../util.js';
 import { ico, logo } from '../iconos.js';
-import { forgetAll } from '../fotos.js';
+import { forgetAll, loadBlob } from '../fotos.js';
 import { makeZip, readZip } from '../zip.js';
 import { toast, ask, busy, refresh, replace, pwa, installed, isIOS } from '../ui.js';
+import { accountCard } from './cuenta.js';
+import { acct } from '../cuenta.js';
 
 export function screen() {
   const nPhotos = S.photos.filter(ph => S.plants.some(p => p.id === ph.owner)).length;
   const last = S.meta.lastBackup;
   return { html: `
   <h1 class="page-title">Más</h1>
+  ${accountCard()}
 
   <section class="card">
     <h2>${ico('download')}Copia de respaldo</h2>
-    <p>Tus plantas y fotos se guardan <strong>solo en este teléfono</strong>. Guarda una copia de vez en cuando en un lugar seguro
-      (Google Drive, tu correo o el computador) para no perderlas si cambias o pierdes el teléfono.</p>
+    ${acct.phase === 'in'
+      ? '<p>Tus plantas ya se guardan en tu cuenta. Si quieres, también puedes guardar una copia en un archivo (Google Drive, tu correo o el computador).</p>'
+      : `<p>Tus plantas y fotos se guardan <strong>solo en este teléfono</strong>. Guarda una copia de vez en cuando en un lugar seguro
+      (Google Drive, tu correo o el computador) para no perderlas si cambias o pierdes el teléfono.</p>`}
     <p class="muted">${last ? `Última copia: ${since(last)}.` : 'Todavía no has guardado ninguna copia.'}</p>
     <button class="btn primary big block" data-action="backup">${ico('download')}Guardar una copia</button>
     <label class="btn soft big block"><input type="file" data-file="restore" hidden>${ico('upload')}Restaurar una copia</label>
@@ -56,7 +61,7 @@ async function buildBackup(b) {
   let k = 0;
   for (const ph of S.photos) {
     b.set(`Preparando fotos… ${++k} de ${S.photos.length}`);
-    const [full, thumb] = await Promise.all([getBlob(`${ph.id}:full`), getBlob(`${ph.id}:thumb`)]);
+    const [full, thumb] = await Promise.all([loadBlob(ph.id, 'full'), loadBlob(ph.id, 'thumb')]);
     if (full) entries.push({ name: `fotos/${ph.id}.jpg`, data: full });
     if (thumb) entries.push({ name: `fotos/${ph.id}-mini.jpg`, data: thumb });
   }

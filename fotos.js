@@ -1,6 +1,6 @@
 // Fotos: se achican antes de guardarlas (las del teléfono pesan 3-6 MB; así quedan en ~300 KB)
 // y se guarda también una miniatura cuadrada para la grilla. La fecha sale de la foto misma (EXIF) cuando viene.
-import { getBlob } from './datos.js';
+import { getBlob, putBlob } from './datos.js';
 import { ico } from './iconos.js';
 
 const FULL = 1600, THUMB = 480;
@@ -76,9 +76,24 @@ function tiffDate(v, t) {
 // ---------- Mostrar ----------
 // <img data-photo="id" data-size="thumb|full"> se llena después de dibujar la pantalla (hydrate)
 const urls = new Map();
+// Con cuenta: si este teléfono no tiene la imagen (teléfono nuevo), se baja de la nube y se guarda (sync.js)
+let remote = null;
+export const setRemoteFetch = fn => { remote = fn; };
+export async function loadBlob(id, size) {
+  const k = `${id}:${size}`;
+  let b = await getBlob(k);
+  if (!b && remote) {
+    b = await remote(id, size).catch(() => null);
+    if (b) await putBlob(k, b);
+  }
+  return b || null;
+}
 export function photoUrl(id, size = 'thumb') {
   const k = `${id}:${size}`;
-  if (!urls.has(k)) urls.set(k, getBlob(k).then(b => (b ? URL.createObjectURL(b) : '')).catch(() => ''));
+  if (!urls.has(k)) {
+    urls.set(k, loadBlob(id, size).then(b => (b ? URL.createObjectURL(b) : '')).catch(() => '')
+      .then(u => { if (!u) urls.delete(k); return u; }));   // si no se pudo (sin internet), se reintenta después
+  }
   return urls.get(k);
 }
 export function forgetPhotos(ids) {

@@ -4,6 +4,7 @@ import { esc, plural, numTxt, norm } from '../util.js';
 import { art, ico, logo } from '../iconos.js';
 import { hydrate } from '../fotos.js';
 import { refresh } from '../ui.js';
+import { acct } from '../cuenta.js';
 
 // Filtros (se mantienen al entrar y salir de una planta)
 const f = { q: '', cat: '', place: '', fav: false };
@@ -79,7 +80,7 @@ const addCard = () => `<a class="pcard ghost add" href="#/nueva">
 
 // Recordatorio suave de guardar una copia (las fotos viven solo en el teléfono)
 function backupNudge() {
-  if (S.plants.length < 3) return '';
+  if (S.plants.length < 3 || acct.phase === 'in') return '';   // con cuenta ya queda guardado en la nube
   const last = S.meta.lastBackup ? new Date(S.meta.lastBackup) : null;
   if (last && Date.now() - last < 30 * 864e5) return '';
   return `<a class="nudge" href="#/mas">${ico('download')}<span><strong>${last ? 'Hace más de un mes que no guardas una copia' : 'Aún no guardas una copia de tus plantas'}</strong>

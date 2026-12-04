@@ -562,3 +562,34 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--l
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Cuenta ---------- */
+.auth-brand { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 24px 0 18px; }
+.auth-brand .logo { width: 84px; height: 84px; filter: drop-shadow(0 4px 10px rgba(40, 88, 52, .25)); }
+.auth-brand h1 { margin: 0; font: 700 2.2rem/1 var(--serif); color: var(--leaf-dark); }
+.auth-title { margin: 0 0 8px; text-align: center; font: 700 1.5rem/1.2 var(--serif); color: var(--leaf-dark); }
+.auth-brand + .lead, .auth-title + .lead { text-align: center; }
+.auth-msg { padding: 14px 16px; border-radius: 14px; background: #fdecea; border: 2px solid #f2c6c1; color: #8a1f17; font-weight: 700; }
+.auth-ok { display: flex; gap: 12px; padding: 16px; margin: 8px 0 18px; border-radius: 16px; background: var(--leaf-soft); border: 2px solid #c9dcc0; }
+.auth-ok .ico { flex: none; width: 28px; height: 28px; color: var(--leaf); }
+.auth-link { display: block; text-align: center; padding: 12px; color: var(--leaf-dark); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.auth-alt { margin: 22px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); text-align: center; }
+.auth-alt p { margin: 0 0 10px; color: var(--muted); font-weight: 700; }
+.auth-back { margin-top: 14px; }
+.pw { position: relative; display: block; }
+.pw input { padding-right: 104px; }
+.pw-eye {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  min-width: 88px; min-height: 46px; border: 0; border-radius: 10px;
+  background: var(--paper2); color: var(--leaf-dark); font: 700 .95rem var(--sans); cursor: pointer;
+}
+.field .hint.small { display: block; margin-top: 6px; }
+.btn + .hint, .hint + .btn { margin-top: 8px; }
+.boot-logo { width: 72px; height: 72px; animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.08); } }
+.acct-who { margin: 0 0 10px; overflow-wrap: anywhere; }
+.sync-line { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--paper2); font-weight: 700; font-size: .98rem; }
+.sync-dot { flex: none; width: 14px; height: 14px; margin-top: 4px; border-radius: 50%; background: var(--leaf); }
+.sync-dot.busy { background: #e0a43a; animation: breathe 1s ease-in-out infinite; }
+.sync-dot.off { background: #a8987b; }
+.sync-dot.err { background: var(--danger); }

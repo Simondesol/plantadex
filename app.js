@@ -1,5 +1,5 @@
 // Plantadex: la colección de plantas de la mamá, como una Pokédex.
-// App web que se instala en el teléfono; todo (datos y fotos) se guarda en el mismo teléfono.
+// App web que se instala en el teléfono; todo (datos y fotos) se guarda en el teléfono y, con cuenta, también en la nube.
 //
 // Pantallas por dirección (#/…), igual que Desdel: render() dibuja la pantalla en <main id="app">.
 // Cada pantalla (vistas/*.js) entrega su HTML y sus acciones; los clics llegan acá por data-action,
@@ -13,9 +13,13 @@ import * as ficha from './vistas/ficha.js';
 import * as formulario from './vistas/formulario.js';
 import * as deseos from './vistas/deseos.js';
 import * as mas from './vistas/mas.js';
+import * as cuenta from './vistas/cuenta.js';
+import { initAccount, acct } from './cuenta.js';
+import * as sync from './sync.js';
+import * as datos from './datos.js';
 
 const $app = document.getElementById('app'), $tabs = document.getElementById('tabs');
-const MODS = [coleccion, ficha, formulario, deseos, mas];
+const MODS = [coleccion, ficha, formulario, deseos, mas, cuenta];
 const pick = key => Object.assign({}, ...MODS.map(m => m[key] || {}));
 const ACTIONS = pick('actions'), INPUTS = pick('inputs'), CHANGES = pick('changes'), FILES = pick('files');
 let status = 'loading';   // loading | ready | error
@@ -23,6 +27,11 @@ let status = 'loading';   // loading | ready | error
 // Dirección → pantalla. tab: la pestaña marcada abajo (null = sin pestañas, para tener más espacio)
 function route() {
   const [a, b, c, d] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  // Sin entrar a la cuenta solo se ven las pantallas de la cuenta
+  if (acct.phase === 'wait') return { ...cuenta.waiting(), tab: null };
+  if (acct.phase === 'auth') return { ...cuenta.auth(a), tab: null };
+  if (acct.phase === 'linking') return { ...cuenta.linking(), tab: null };
+  if (acct.phase === 'offline') return { ...cuenta.offline(), tab: null };
   switch (a) {
     case undefined: return { ...coleccion.screen(), tab: 'coleccion' };
     case 'planta':
@@ -110,7 +119,8 @@ $app.addEventListener('change', e => {
 $app.addEventListener('submit', e => e.preventDefault());
 
 // ---------- Inicio ----------
-loadAll().then(() => { status = 'ready'; }, err => { console.error(err); status = 'error'; }).then(render);
+loadAll().then(() => { status = 'ready'; render(); return initAccount(render); },
+  err => { console.error(err); status = 'error'; render(); });
 
 // Guardar la app en el teléfono para que abra sin internet (en el computador de pruebas, solo con ?sw)
 const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -118,4 +128,4 @@ if ('serviceWorker' in navigator && (!local || location.search.includes('sw'))) 
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 // Para probar desde la consola del computador
-if (local) window.plantadex = { S, render, modules: { coleccion, ficha, formulario, deseos, mas } };
+if (local) window.plantadex = { S, render, acct, sync, datos, modules: { coleccion, ficha, formulario, deseos, mas, cuenta } };

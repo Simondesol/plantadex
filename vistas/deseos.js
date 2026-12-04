@@ -2,12 +2,11 @@
 import { S, CATS, PRIOS, catOf, prioOf, sortedWishes, wishPhoto, saveWish, deleteWish } from '../datos.js';
 import { esc, escLines, uid } from '../util.js';
 import { art, ico, flowers } from '../iconos.js';
-import { photoButtons, forgetPhotos, hydrate } from '../fotos.js';
+import { photoButtons, forgetPhotos, hydrate, loadBlob } from '../fotos.js';
 import { toast, ask, back } from '../ui.js';
 import { savePhotos } from './ficha.js';
 import { pickWebPhoto } from '../buscar.js';
 import { identifyPhoto, fillForm, identifyButton } from '../identificar.js';
-import { getBlob } from '../datos.js';
 import { go } from '../ui.js';
 
 export function screen() {
@@ -115,7 +114,7 @@ async function setPhoto(file, credit = '') {
 export const actions = {
   'identify-wish': async () => {
     const w = S.wishes.find(x => x.id === draft.key), old = w && !draft.removed ? wishPhoto(w) : null;
-    const blob = draft.photo?.full || (old && await getBlob(`${old.id}:full`));
+    const blob = draft.photo?.full || (old && await loadBlob(old.id, 'full'));
     if (blob) { await runIdentify(blob); return; }
     identifyNext = true;   // sin foto: se abre la cámara y se identifica al sacarla
     document.querySelector('#wish-form input[data-file="wish-photo"][capture]').click();

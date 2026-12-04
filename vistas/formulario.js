@@ -7,7 +7,8 @@ import { toast, busy, back, replace } from '../ui.js';
 import { celebrate } from '../celebrar.js';
 import { notFound, savePhotos } from './ficha.js';
 import { identifyPhoto, fillForm, identifyButton } from '../identificar.js';
-import { getBlob, mainPhoto } from '../datos.js';
+import { mainPhoto } from '../datos.js';
+import { loadBlob } from '../fotos.js';
 
 // Fotos elegidas antes de guardar una planta nueva (quedan aquí si sales y vuelves)
 let draft = null;   // { key, photos: [{ full, thumb, at, w, h, url }] }
@@ -94,7 +95,7 @@ export const actions = {
     const id = el.closest('form').querySelector('[data-action=save-plant]').dataset.id;
     const ph = mainPhoto(S.plants.find(x => x.id === id));
     if (!ph) { toast('Primero agrégale una foto desde su ficha'); return; }
-    await runIdentify(await getBlob(`${ph.id}:full`));
+    await runIdentify(await loadBlob(ph.id, 'full'));
   },
   'pick-place': el => { const input = document.getElementById('place'); input.value = el.dataset.v; },
   'draft-del': el => {

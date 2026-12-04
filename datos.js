@@ -5,7 +5,9 @@
 //             wishes  { id, name, cat, prio 1-3, seen, note, photo, createdAt, updatedAt }
 //             photos  { id, owner (planta o deseo), at (fecha de la foto), note, w, h, addedAt, credit? }
 //             blobs   '<idFoto>:full' y '<idFoto>:thumb' → la imagen (JPEG)
-//             meta    'main' → { nextNo, lastBackup }
+//             meta    'main' → { nextNo, lastBackup }   'sync' → { uid, lastPull } (de qué cuenta es este teléfono)
+//             outbox  '<tipo>/<id>' → { kind, id, op: 'put' | 'del' }: cambios que faltan subir a la nube
+//                     (tipo: plants, wishes, photos, files = las imágenes de una foto, meta). Se suben en sync.js.
 import { uid } from './util.js';
 
 export const CATS = [
@@ -45,16 +47,20 @@ export const S = { plants: [], wishes: [], photos: [], meta: { nextNo: 1, lastBa
 
 // ---------- IndexedDB ----------
 const DB_NAME = 'plantadex', MAIN = 'main';
-const STORES = ['plants', 'wishes', 'photos', 'blobs', 'meta'];
+const STORES = ['plants', 'wishes', 'photos', 'blobs', 'meta', 'outbox'];
+const DATA = ['plants', 'wishes', 'photos', 'blobs', 'meta'];
 let conn = null;
 function openDb() {
   return conn || (conn = new Promise((ok, fail) => {
-    const r = indexedDB.open(DB_NAME, 1);
-    r.onupgradeneeded = () => {
+    const r = indexedDB.open(DB_NAME, 2);
+    r.onupgradeneeded = e => {
       const d = r.result;
-      for (const s of ['plants', 'wishes', 'photos']) d.createObjectStore(s, { keyPath: 'id' });
-      d.createObjectStore('blobs');
-      d.createObjectStore('meta');
+      if (e.oldVersion < 1) {
+        for (const s of ['plants', 'wishes', 'photos']) d.createObjectStore(s, { keyPath: 'id' });
+        d.createObjectStore('blobs');
+        d.createObjectStore('meta');
+      }
+      if (e.oldVersion < 2) d.createObjectStore('outbox');   // v2: cuentas y nube
     };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => fail(r.error);
@@ -82,6 +88,27 @@ async function read(store, fn) {
   });
 }
 export const getBlob = key => read('blobs', st => st.get(key));
+export const putBlob = (key, blob) => tx(['blobs'], st => st.blobs.put(blob, key));
+export const getRecord = (kind, id) => read(kind, st => st.get(id));
+
+// ---------- Cambios pendientes de subir ----------
+// Cada cambio queda anotado en la misma transacción que lo guarda: si no hay internet, se sube después.
+let onChange = () => {};
+export const setChangeHook = fn => { onChange = fn; };
+let seq = 0;
+const mark = (st, kind, id, op = 'put') => st.outbox.put({ kind, id, op, v: `${Date.now()}-${seq++}` }, `${kind}/${id}`);
+const markPhotos = (st, metas, op = 'put') => metas.forEach(m => { mark(st, 'photos', m.id, op); mark(st, 'files', m.id, op); });
+const markIds = (st, ids, op) => ids.forEach(id => { mark(st, 'photos', id, op); mark(st, 'files', id, op); });
+async function write(stores, fn) { await tx([...stores, 'outbox'], fn); onChange(); }
+export const pending = () => read('outbox', st => st.getAll());
+export const pendingKeys = () => read('outbox', st => st.getAllKeys());
+// Se borra solo si no volvió a cambiar mientras se subía (v distinto = hay un cambio más nuevo por subir)
+export const clearPending = (key, v) => tx(['outbox'], st => {
+  const q = st.outbox.get(key);
+  q.onsuccess = () => { if (q.result && q.result.v === v) st.outbox.delete(key); };
+});
+export const getSync = () => read('meta', st => st.get('sync'));
+export const setSync = v => tx(['meta'], st => st.meta.put(v, 'sync'));
 
 export async function loadAll() {
   const [plants, wishes, photos, meta] = await Promise.all([
@@ -117,7 +144,10 @@ export async function addPlant(data, photos = []) {
   const metas = photos.map(ph => photoMeta(ph, p.id));
   if (metas.length) p.main = metas[0].id;
   const meta = { ...S.meta, nextNo: p.no + 1 };
-  await tx(['plants', 'photos', 'blobs', 'meta'], st => { st.plants.put(p); st.meta.put(meta, MAIN); putPhotos(st, photos, metas); });
+  await write(['plants', 'photos', 'blobs', 'meta'], st => {
+    st.plants.put(p); st.meta.put(meta, MAIN); putPhotos(st, photos, metas);
+    mark(st, 'plants', p.id); mark(st, 'meta', MAIN); markPhotos(st, metas);
+  });
   S.plants.push(p);
   S.photos.push(...metas);
   S.meta = meta;
@@ -126,12 +156,12 @@ export async function addPlant(data, photos = []) {
 }
 export async function savePlant(p) {
   p.updatedAt = now();
-  await tx(['plants'], st => st.plants.put(p));
+  await write(['plants'], st => { st.plants.put(p); mark(st, 'plants', p.id); });
   replaceIn(S.plants, p);
 }
 export async function deletePlant(id) {
   const ids = S.photos.filter(ph => ph.owner === id).map(ph => ph.id);
-  await tx(['plants', 'photos', 'blobs'], st => { st.plants.delete(id); dropPhotos(st, ids); });
+  await write(['plants', 'photos', 'blobs'], st => { st.plants.delete(id); dropPhotos(st, ids); mark(st, 'plants', id, 'del'); markIds(st, ids, 'del'); });
   S.plants = S.plants.filter(p => p.id !== id);
   S.photos = S.photos.filter(ph => ph.owner !== id);
   return ids;
@@ -140,17 +170,17 @@ export async function deletePlant(id) {
 // ---------- Fotos ----------
 export async function addPhotos(owner, list) {
   const metas = list.map(ph => photoMeta(ph, owner));
-  await tx(['photos', 'blobs'], st => putPhotos(st, list, metas));
+  await write(['photos', 'blobs'], st => { putPhotos(st, list, metas); markPhotos(st, metas); });
   S.photos.push(...metas);
   keepSafe();
   return metas;
 }
 export async function savePhoto(m) {
-  await tx(['photos'], st => st.photos.put(m));
+  await write(['photos'], st => { st.photos.put(m); mark(st, 'photos', m.id); });
   replaceIn(S.photos, m);
 }
 export async function deletePhoto(id) {
-  await tx(['photos', 'blobs'], st => dropPhotos(st, [id]));
+  await write(['photos', 'blobs'], st => { dropPhotos(st, [id]); markIds(st, [id], 'del'); });
   S.photos = S.photos.filter(ph => ph.id !== id);
 }
 // Fotos de una planta, de la más antigua a la más nueva
@@ -168,14 +198,17 @@ export async function saveWish(w, photo = null, removePhoto = false) {
   const old = (photo || removePhoto) && w.photo ? [w.photo] : [];
   const metas = photo ? [photoMeta(photo, w.id)] : [];
   const next = { ...w, photo: photo ? metas[0].id : removePhoto ? null : w.photo || null, updatedAt: now() };
-  await tx(['wishes', 'photos', 'blobs'], st => { st.wishes.put(next); dropPhotos(st, old); if (photo) putPhotos(st, [photo], metas); });
+  await write(['wishes', 'photos', 'blobs'], st => {
+    st.wishes.put(next); dropPhotos(st, old); if (photo) putPhotos(st, [photo], metas);
+    mark(st, 'wishes', next.id); markIds(st, old, 'del'); markPhotos(st, metas);
+  });
   replaceIn(S.wishes, next);
   S.photos = S.photos.filter(ph => !old.includes(ph.id)).concat(metas);
   return next;
 }
 export async function deleteWish(id) {
   const ids = S.photos.filter(ph => ph.owner === id).map(ph => ph.id);
-  await tx(['wishes', 'photos', 'blobs'], st => { st.wishes.delete(id); dropPhotos(st, ids); });
+  await write(['wishes', 'photos', 'blobs'], st => { st.wishes.delete(id); dropPhotos(st, ids); mark(st, 'wishes', id, 'del'); markIds(st, ids, 'del'); });
   S.wishes = S.wishes.filter(w => w.id !== id);
   S.photos = S.photos.filter(ph => ph.owner !== id);
   return ids;
@@ -193,9 +226,20 @@ export async function markBackup() {
 export const exportData = () => ({ meta: S.meta, plants: S.plants, wishes: S.wishes, photos: S.photos });
 // Restaurar: reemplaza todo por lo de la copia. blobs: Map '<id>:full' / '<id>:thumb' → imagen
 export async function replaceAll(data, blobs) {
+  const sync = await getSync();
   const photos = data.photos.filter(ph => blobs.has(`${ph.id}:full`) && blobs.has(`${ph.id}:thumb`));
-  await tx(STORES, st => {
-    for (const s of Object.values(st)) s.clear();
+  const keep = new Set([...data.plants, ...data.wishes, ...photos].map(x => x.id));
+  await write(DATA, st => {
+    // Lo que había y ya no está se borra también de la nube; lo de la copia se sube completo
+    S.plants.forEach(p => keep.has(p.id) || mark(st, 'plants', p.id, 'del'));
+    S.wishes.forEach(w => keep.has(w.id) || mark(st, 'wishes', w.id, 'del'));
+    markIds(st, S.photos.filter(ph => !keep.has(ph.id)).map(ph => ph.id), 'del');
+    data.plants.forEach(p => mark(st, 'plants', p.id));
+    data.wishes.forEach(w => mark(st, 'wishes', w.id));
+    markPhotos(st, photos);
+    mark(st, 'meta', MAIN);
+    for (const s of DATA) st[s].clear();
+    if (sync) st.meta.put(sync, 'sync');
     data.plants.forEach(p => st.plants.put(p));
     data.wishes.forEach(w => st.wishes.put(w));
     photos.forEach(ph => st.photos.put(ph));
@@ -204,4 +248,48 @@ export async function replaceAll(data, blobs) {
   });
   await loadAll();
   keepSafe();
+}
+
+// ---------- Nube (sync.js) ----------
+const clean = ({ _at, _del, ...r }) => r;
+// Cambios que llegaron de la nube. No se pisa lo que este teléfono todavía no sube (está en outbox).
+// Devuelve los id de fotos borradas, para olvidar sus imágenes en pantalla.
+export async function applyRemote(ch) {
+  const busy = new Set(await pendingKeys()), free = (k, id) => !busy.has(`${k}/${id}`), dropped = [];
+  await tx(DATA, st => {
+    for (const kind of ['plants', 'wishes', 'photos']) {
+      for (const d of ch[kind] || []) {
+        if (!free(kind, d.id)) continue;
+        if (!d._del) { st[kind].put(clean(d)); continue; }
+        st[kind].delete(d.id);
+        if (kind === 'photos') { st.blobs.delete(`${d.id}:full`); st.blobs.delete(`${d.id}:thumb`); dropped.push(d.id); }
+      }
+    }
+    const m = (ch.meta || []).find(x => x.id === MAIN);
+    if (m && free('meta', MAIN)) st.meta.put({ ...S.meta, nextNo: Math.max(S.meta.nextNo, m.nextNo || 1) }, MAIN);
+  });
+  await loadAll();
+  return dropped;
+}
+// Todo lo de este teléfono queda pendiente de subir (al conectar el teléfono a una cuenta)
+export async function markEverything() {
+  await write(['meta'], st => {
+    S.plants.forEach(p => mark(st, 'plants', p.id));
+    S.wishes.forEach(w => mark(st, 'wishes', w.id));
+    markPhotos(st, S.photos);
+    mark(st, 'meta', MAIN);
+  });
+}
+// Juntar con una cuenta que ya tiene plantas: las de este teléfono siguen numerándose después de las de la cuenta
+export async function renumberFrom(start) {
+  const list = [...S.plants].sort((a, b) => a.no - b.no);
+  list.forEach((p, i) => { p.no = start + i; });
+  const meta = { ...S.meta, nextNo: start + list.length };
+  await tx(['plants', 'meta'], st => { list.forEach(p => st.plants.put(p)); st.meta.put(meta, MAIN); });
+  S.meta = meta;
+}
+// Borrar todo lo de este teléfono (al cerrar sesión o al usar solo lo de la cuenta)
+export async function wipeLocal() {
+  await tx(STORES, st => { for (const s of STORES) st[s].clear(); });
+  Object.assign(S, { plants: [], wishes: [], photos: [], meta: { nextNo: 1, lastBackup: null } });
 }
