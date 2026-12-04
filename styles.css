@@ -110,15 +110,6 @@ h2.sec small { font: 600 .9rem var(--sans); color: var(--muted); }
 .hero-first { font: italic 1.15rem var(--serif); color: var(--muted); }
 .hero-sub { margin: 4px 0 0; color: var(--muted); }
 
-.nudge {
-  display: flex; gap: 14px; align-items: center;
-  margin: 16px 0 0; padding: 14px 16px;
-  background: #fff3d9; border: 2px solid #efd59c; border-radius: var(--r);
-  text-decoration: none; font-size: .95rem; color: var(--ink);
-}
-.nudge > .ico { width: 30px; height: 30px; color: #9a6b0c; }
-.nudge strong { display: block; font-size: 1rem; }
-
 .search { position: relative; margin: 22px 0 12px; }
 .search > .ico { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .search input { padding-left: 52px; }

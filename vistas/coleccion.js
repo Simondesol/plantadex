@@ -4,7 +4,6 @@ import { esc, plural, numTxt, norm } from '../util.js';
 import { art, ico, logo } from '../iconos.js';
 import { hydrate } from '../fotos.js';
 import { refresh } from '../ui.js';
-import { acct } from '../cuenta.js';
 
 // Filtros (se mantienen al entrar y salir de una planta)
 const f = { q: '', cat: '', place: '', fav: false };
@@ -30,7 +29,6 @@ export function screen() {
     ${w ? `<p class="hero-sub">y ${plural(w, 'deseo')} por cumplir</p>` : ''}
   </header>
   <a class="btn primary big block" href="#/nueva">${ico('plus')}Agregar planta</a>
-  ${backupNudge()}
   ${n ? `
   <div class="search">${ico('search')}<input type="search" enterkeyhint="search" placeholder="Buscar por nombre" aria-label="Buscar planta por nombre" data-input="col-q" value="${esc(f.q)}"></div>
   <div class="chips" role="group" aria-label="Filtrar">
@@ -77,15 +75,6 @@ const ghost = w => `<a class="pcard ghost" href="#/deseos" style="--cat:${catOf(
 const addCard = () => `<a class="pcard ghost add" href="#/nueva">
   <div class="pcard-img"><span class="q">?</span><span class="pcard-no">${numTxt(S.meta.nextNo)}</span></div>
   <div class="pcard-body"><strong>???</strong><span class="pcard-cat">${ico('plus')}Agregar planta</span></div></a>`;
-
-// Recordatorio suave de guardar una copia (las fotos viven solo en el teléfono)
-function backupNudge() {
-  if (S.plants.length < 3 || acct.phase === 'in') return '';   // con cuenta ya queda guardado en la nube
-  const last = S.meta.lastBackup ? new Date(S.meta.lastBackup) : null;
-  if (last && Date.now() - last < 30 * 864e5) return '';
-  return `<a class="nudge" href="#/mas">${ico('download')}<span><strong>${last ? 'Hace más de un mes que no guardas una copia' : 'Aún no guardas una copia de tus plantas'}</strong>
-    Toca aquí para guardarla y no perder tus fotos.</span></a>`;
-}
 
 export const actions = {
   'col-cat': el => {

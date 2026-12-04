@@ -5,7 +5,7 @@
 //             wishes  { id, name, cat, prio 1-3, seen, note, photo, createdAt, updatedAt }
 //             photos  { id, owner (planta o deseo), at (fecha de la foto), note, w, h, addedAt, credit? }
 //             blobs   '<idFoto>:full' y '<idFoto>:thumb' → la imagen (JPEG)
-//             meta    'main' → { nextNo, lastBackup }   'sync' → { uid, lastPull } (de qué cuenta es este teléfono)
+//             meta    'main' → { nextNo }   'sync' → { uid, lastPull } (de qué cuenta es este teléfono)
 //             outbox  '<tipo>/<id>' → { kind, id, op: 'put' | 'del' }: cambios que faltan subir a la nube
 //                     (tipo: plants, wishes, photos, files = las imágenes de una foto, meta). Se suben en sync.js.
 import { uid } from './util.js';
@@ -43,7 +43,7 @@ export const prioOf = id => PRIOS.find(p => p.id === id) || PRIOS[1];
 // Lugares que se ofrecen al escribir dónde vive (más los que ella ya usó)
 export const PLACES = ['Living', 'Terraza', 'Jardín', 'Cocina', 'Dormitorio', 'Comedor', 'Baño', 'Balcón', 'Patio', 'Entrada'];
 
-export const S = { plants: [], wishes: [], photos: [], meta: { nextNo: 1, lastBackup: null } };
+export const S = { plants: [], wishes: [], photos: [], meta: { nextNo: 1 } };
 
 // ---------- IndexedDB ----------
 const DB_NAME = 'plantadex', MAIN = 'main';
@@ -115,7 +115,7 @@ export async function loadAll() {
     read('plants', st => st.getAll()), read('wishes', st => st.getAll()),
     read('photos', st => st.getAll()), read('meta', st => st.get(MAIN)),
   ]);
-  Object.assign(S, { plants, wishes, photos, meta: { nextNo: 1, lastBackup: null, ...(meta || {}) } });
+  Object.assign(S, { plants, wishes, photos, meta: { nextNo: 1, ...(meta || {}) } });
   const top = plants.reduce((m, p) => Math.max(m, p.no || 0), 0);
   if (S.meta.nextNo <= top) S.meta.nextNo = top + 1;
 }
@@ -217,14 +217,8 @@ export async function deleteWish(id) {
 export const sortedWishes = () => [...S.wishes].sort((a, b) => (b.prio || 0) - (a.prio || 0) || (a.createdAt < b.createdAt ? -1 : 1));
 export const wishPhoto = w => (w.photo && S.photos.find(ph => ph.id === w.photo)) || null;
 
-// ---------- Copia de respaldo ----------
-export async function markBackup() {
-  const meta = { ...S.meta, lastBackup: now() };
-  await tx(['meta'], st => st.meta.put(meta, MAIN));
-  S.meta = meta;
-}
-export const exportData = () => ({ meta: S.meta, plants: S.plants, wishes: S.wishes, photos: S.photos });
-// Restaurar: reemplaza todo por lo de la copia. blobs: Map '<id>:full' / '<id>:thumb' → imagen
+// ---------- Reemplazar todo (plantas de ejemplo) ----------
+// Reemplaza todo por lo de una copia (#/ejemplo). blobs: Map '<id>:full' / '<id>:thumb' → imagen
 export async function replaceAll(data, blobs) {
   const sync = await getSync();
   const photos = data.photos.filter(ph => blobs.has(`${ph.id}:full`) && blobs.has(`${ph.id}:thumb`));
@@ -244,7 +238,7 @@ export async function replaceAll(data, blobs) {
     data.wishes.forEach(w => st.wishes.put(w));
     photos.forEach(ph => st.photos.put(ph));
     for (const [k, b] of blobs) st.blobs.put(b, k);
-    st.meta.put({ ...(data.meta || {}), lastBackup: data.meta?.lastBackup || now() }, MAIN);
+    st.meta.put({ nextNo: data.meta?.nextNo || 1 }, MAIN);
   });
   await loadAll();
   keepSafe();
@@ -291,5 +285,5 @@ export async function renumberFrom(start) {
 // Borrar todo lo de este teléfono (al cerrar sesión o al usar solo lo de la cuenta)
 export async function wipeLocal() {
   await tx(STORES, st => { for (const s of STORES) st[s].clear(); });
-  Object.assign(S, { plants: [], wishes: [], photos: [], meta: { nextNo: 1, lastBackup: null } });
+  Object.assign(S, { plants: [], wishes: [], photos: [], meta: { nextNo: 1 } });
 }
